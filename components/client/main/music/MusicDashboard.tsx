@@ -13,6 +13,7 @@ import {
   musicService,
 } from "@/services/music.service";
 import { useAuthStore } from "@/stores/auth.store";
+import { useMusicPlayerStore } from "@/stores/musicplayer.store";
 import {
   keepPreviousData,
   useMutation,
@@ -26,6 +27,7 @@ import {
   MoreHorizontal,
   Music2,
   MusicIcon,
+  Pause,
   Play,
   TrendingDown,
   TrendingUp,
@@ -134,7 +136,13 @@ function TrendingChart({
   onPeriodChange: (period: ChartPeriod) => void;
   onFavorite: (entry: RankedTrack) => void;
 }) {
-  const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
+  const {
+    state: playerState,
+    currentTrackId,
+    setState: setStateMusicPlayer,
+    setCurrentTrack,
+    setIsOpen,
+  } = useMusicPlayerStore();
 
   return (
     <section className="flex h-160 min-w-0 flex-col overflow-hidden rounded-2xl bg-white p-3 shadow-[0_8px_30px_rgba(15,23,42,0.04)] sm:h-168 lg:h-[calc(100dvh-15rem)] lg:max-h-168 lg:min-h-128">
@@ -162,14 +170,47 @@ function TrendingChart({
       </div>
 
       <div className="grid min-h-0 flex-1 grid-rows-[repeat(10,minmax(0,1fr))] gap-1 overflow-hidden">
-        {entries.map((entry) => {
-          const selected = selectedTrackId === entry.track.id;
+        {entries.map((entry, idx) => {
+          const isCurrent = currentTrackId === entry.track.id;
+          const isPlaying = isCurrent && playerState === "playing";
+          const nextEntry = entries[idx + 1] ?? entries[0];
+
+          const handlePlayTrack = () => {
+            if (isCurrent && playerState === "playing") {
+              setStateMusicPlayer("paused");
+            } else {
+              setCurrentTrack(
+                {
+                  id: entry.track.id,
+                  title: entry.track.title,
+                  artistName: entry.track.artists
+                    .map((artist) => artist.name)
+                    .join(" & "),
+                  coverUrl: entry.track.coverUrl,
+                  audioUrl: entry.track.audioUrl,
+                  durationMs: entry.track.durationMs,
+                  isFavorite: entry.track.isFavorite,
+                },
+                nextEntry
+                  ? {
+                      id: nextEntry.track.id,
+                      title: nextEntry.track.title,
+                      artistName: nextEntry.track.artists
+                        .map((artist) => artist.name)
+                        .join(" & "),
+                    }
+                  : null,
+              );
+              setStateMusicPlayer("playing");
+              setIsOpen(true);
+            }
+          };
 
           return (
             <div
               key={entry.track.id}
-              className={`grid h-full min-h-0 grid-cols-[1.75rem_1.2rem_2.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 transition sm:grid-cols-[1.75rem_1.25rem_2.5rem_minmax(0,1fr)_auto] ${
-                selected ? "bg-sky-100/80" : "hover:bg-slate-50"
+              className={`group/track grid h-full min-h-0 grid-cols-[1.75rem_1.2rem_2.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 transition sm:grid-cols-[1.75rem_1.25rem_2.5rem_minmax(0,1fr)_auto] ${
+                isCurrent ? "bg-sky-100/80" : "hover:bg-slate-50"
               }`}
             >
               <span className="text-center text-base font-semibold text-slate-500">
@@ -181,32 +222,38 @@ function TrendingChart({
               </span>
               <button
                 type="button"
-                onClick={() => setSelectedTrackId(entry.track.id)}
-                className="group relative size-10"
+                onClick={handlePlayTrack}
+                className="relative size-10 shrink-0 cursor-pointer overflow-hidden rounded-lg focus-visible:ring-2 focus-visible:ring-[#08b9b2] focus-visible:outline-none"
                 aria-label={`Play ${entry.track.title}`}
               >
                 <Avatar className="size-10 rounded-lg">
                   <AvatarImage
                     src={entry.track.coverUrl || undefined}
                     alt={entry.track.title}
-                    className="rounded-lg"
+                    className="size-10 rounded-lg object-cover"
                   />
-                  <AvatarFallback className="rounded-lg bg-slate-200">
-                    <Music2 />
+                  <AvatarFallback className="size-10 rounded-lg bg-slate-200 text-slate-400">
+                    <Music2 className="size-5" />
                   </AvatarFallback>
                 </Avatar>
                 <span
-                  className={`absolute inset-0 grid place-items-center rounded-lg bg-slate-950/30 transition ${selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
+                  className={`absolute inset-0 flex items-center justify-center rounded-lg bg-black/40 transition-all duration-200 ${
+                    isPlaying
+                      ? "opacity-100"
+                      : "opacity-0 group-hover/track:opacity-100 hover:bg-black/50"
+                  }`}
                 >
-                  <span className="grid size-6 place-items-center rounded-full bg-white text-slate-700 shadow">
-                    <Play className="ml-0.5 size-3 fill-current" />
-                  </span>
+                  {isPlaying ? (
+                    <Pause className="size-5 fill-white text-white drop-shadow" />
+                  ) : (
+                    <Play className="ml-0.5 size-5 fill-white text-white drop-shadow transition-transform duration-150 hover:scale-110 active:scale-95" />
+                  )}
                 </span>
               </button>
               <button
                 type="button"
-                onClick={() => setSelectedTrackId(entry.track.id)}
-                className="min-w-0 text-left"
+                onClick={handlePlayTrack}
+                className="min-w-0 cursor-pointer text-left"
               >
                 <span className="block truncate text-base font-bold text-slate-800">
                   {entry.track.title}
@@ -216,7 +263,7 @@ function TrendingChart({
                 </span>
               </button>
               <div className="flex items-center gap-1 sm:gap-2">
-                {selected ? (
+                {isCurrent ? (
                   <>
                     <button
                       type="button"

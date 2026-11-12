@@ -1,5 +1,6 @@
 import Footer from "@/components/shared/Footer";
 import Header from "@/components/shared/Header";
+import MusicPlayer from "@/components/client/main/music-player/MusicPlayer";
 
 export default function MainLayout({
   children,
@@ -13,6 +14,7 @@ export default function MainLayout({
         {children}
       </main>
       <Footer />
+      <MusicPlayer />
     </div>
   );
 }
