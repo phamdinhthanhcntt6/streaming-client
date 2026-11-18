@@ -6,7 +6,7 @@ const FEATURES_PATH = path.join(process.cwd(), "..", "FEATURES.md");
 
 export type FeatureBlock =
   | { type: "heading"; level: number; text: string; id: string }
-  | { type: "task"; checked: boolean; text: string }
+  | { type: "task"; checked: boolean; text: string; nested: boolean }
   | { type: "bullet"; text: string }
   | { type: "quote"; text: string }
   | { type: "table"; header: string[]; rows: string[][] }
@@ -28,7 +28,7 @@ export interface FeatureProgress {
   updatedAt: Date;
 }
 
-const TASK_RE = /^\s*- \[( |x|X)\] (.*)$/;
+const TASK_RE = /^(\s*)- \[( |x|X)\] (.*)$/;
 const BULLET_RE = /^\s*[-*] (.*)$/;
 const HEADING_RE = /^(#{1,6}) (.*)$/;
 // Section headings of the domain checklist: "### 1.1. Xác thực & tài khoản"
@@ -112,12 +112,18 @@ export function parseFeatures(markdown: string) {
 
     const task = line.match(TASK_RE);
     if (task) {
-      const checked = task[1].toLowerCase() === "x";
-      blocks.push({ type: "task", checked, text: task[2] });
+      const checked = task[2].toLowerCase() === "x";
+      // §1.10 lists sub-tasks indented under a bold "P1.1 …" bullet
+      blocks.push({
+        type: "task",
+        checked,
+        text: task[3],
+        nested: task[1].length > 0,
+      });
       if (currentGroup) {
         currentGroup.total++;
         if (checked) currentGroup.done++;
-        else if (isPartial(task[2])) currentGroup.partial++;
+        else if (isPartial(task[3])) currentGroup.partial++;
       }
       continue;
     }

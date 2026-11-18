@@ -41,6 +41,8 @@ const YouTubeAudio = ({
   const playerRef = useRef<YouTubePlayer | null>(null);
   const readyRef = useRef(false);
   const loadedVideoIdRef = useRef(videoId);
+  // true từ lúc đổi bài tới khi bài mới PLAYING / CUED.
+  const switchingRef = useRef(false);
 
   // Giữ giá trị mới nhất để các callback của YouTube không đọc state cũ.
   const latest = useRef({
@@ -101,6 +103,17 @@ const YouTubeAudio = ({
           onStateChange: ({ data }) => {
             const player = playerRef.current;
             if (!player) return;
+            // loadVideoById bắn PAUSED ngay lập tức (trước UNSTARTED →
+            // BUFFERING → PLAYING). Không bỏ qua thì store tưởng người dùng
+            // bấm dừng và bài mới bị pause.
+            if (switchingRef.current) {
+              if (
+                data !== YT.PlayerState.PLAYING &&
+                data !== YT.PlayerState.CUED
+              )
+                return;
+              switchingRef.current = false;
+            }
             if (data === YT.PlayerState.PLAYING) {
               latest.current.onDuration(player.getDuration());
               if (!latest.current.isPlaying)
@@ -136,6 +149,7 @@ const YouTubeAudio = ({
       return;
 
     loadedVideoIdRef.current = videoId;
+    switchingRef.current = true;
     if (latest.current.isPlaying) player.loadVideoById(videoId);
     else player.cueVideoById(videoId);
   }, [videoId]);
@@ -170,11 +184,12 @@ const YouTubeAudio = ({
   }, [volume, isMuted]);
 
   // IFrame API không có sự kiện timeupdate nên phải tự đọc tiến trình.
+  // Lúc đang đổi bài, getCurrentTime() có thể còn trả thời gian của bài cũ.
   useEffect(() => {
     if (!isPlaying) return;
 
     const interval = window.setInterval(() => {
-      if (playerRef.current && readyRef.current) {
+      if (playerRef.current && readyRef.current && !switchingRef.current) {
         latest.current.onTimeUpdate(playerRef.current.getCurrentTime());
       }
     }, 500);

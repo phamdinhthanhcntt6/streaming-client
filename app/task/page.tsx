@@ -125,7 +125,9 @@ function Block({ block }: { block: FeatureBlock }) {
     }
     case "task":
       return (
-        <div className="flex items-start gap-2.5 py-1 text-sm">
+        <div
+          className={`flex items-start gap-2.5 py-1 text-sm ${block.nested ? "pl-6" : ""}`}
+        >
           <span
             aria-hidden
             className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border text-[10px] font-bold ${
