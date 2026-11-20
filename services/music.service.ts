@@ -53,6 +53,10 @@ export interface MusicDashboardData {
     totalPages: number;
   };
 }
+export interface RecordPlayResult {
+  id: string | null;
+  playCount: number;
+}
 
 export const musicService = {
   getDashboard: async (period: ChartPeriod, page = 1, limit = 10) => {
@@ -69,6 +73,14 @@ export const musicService = {
 
   removeFavorite: async (trackId: string) => {
     const response = await api.delete(`/music/tracks/${trackId}/favorite`);
+    return response.data;
+  },
+
+  recordPlay: async (trackId: string, progressMs: number) => {
+    const response = await api.post<RecordPlayResult>(
+      `/music/tracks/${trackId}/plays`,
+      { progressMs },
+    );
     return response.data;
   },
 };

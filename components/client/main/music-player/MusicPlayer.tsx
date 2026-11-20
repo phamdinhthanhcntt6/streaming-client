@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import YouTubeAudio, { type YouTubeAudioHandle } from "./YouTubeAudio";
+import useRecordPlay from "@/hooks/useRecordPlay";
 
 const WAVEFORM_BAR_COUNT = 53;
 
@@ -93,6 +94,8 @@ const MusicPlayer = () => {
     setDuration,
     setState,
   } = useMusicPlayerStore();
+
+  useRecordPlay();
 
   const [isHoveredWaveform, setIsHoveredWaveform] = useState<number | null>(
     null,
