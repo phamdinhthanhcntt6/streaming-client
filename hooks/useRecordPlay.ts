@@ -1,6 +1,6 @@
-import { musicService } from "@/services/music.service";
+import { musicService, PLAY_HISTORY_KEY } from "@/services/music.service";
 import { useMusicPlayerStore } from "@/stores/musicplayer.store";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 // Mốc tính một lượt nghe, giống Spotify
@@ -12,6 +12,7 @@ const useRecordPlay = () => {
   const trackId = useMusicPlayerStore((state) => state.currentTrackId);
   const currentTime = useMusicPlayerStore((state) => state.currentTime);
   const isPlaying = useMusicPlayerStore((state) => state.state === "playing");
+  const queryClient = useQueryClient();
 
   const { mutate } = useMutation({
     mutationFn: async ({
@@ -21,6 +22,12 @@ const useRecordPlay = () => {
       id: string;
       progressMs: number;
     }) => musicService.recordPlay(id, progressMs),
+    // A new play was saved: the Recent tab must refetch instead of showing stale data
+    onSuccess: (play) => {
+      if (play.id) {
+        void queryClient.invalidateQueries({ queryKey: PLAY_HISTORY_KEY });
+      }
+    },
   });
 
   const listenedRef = useRef(0);

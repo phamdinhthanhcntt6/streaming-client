@@ -20,10 +20,12 @@ import {
 import { cn } from "@/lib/utils";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { authService } from "@/services/auth.service";
+import { PLAY_HISTORY_KEY } from "@/services/music.service";
 import { useAuthStore } from "@/stores/auth.store";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
+import LibraryIcon from "../icons/LibraryIcon";
 import Logo from "./Logo";
 
 const navItems = [
@@ -56,6 +58,8 @@ const Header = () => {
     onSuccess: (data) => {
       clearUser();
       queryClient.removeQueries({ queryKey: ["auth"] });
+      // Private data: the next account in this tab must not see it
+      queryClient.removeQueries({ queryKey: PLAY_HISTORY_KEY });
       void queryClient.invalidateQueries({ queryKey: ["music-dashboard"] });
 
       toast.success(data?.message || "Logged out successfully");
@@ -168,7 +172,21 @@ const Header = () => {
             aria-label="Loading account"
           />
         ) : currentUser ? (
-          <div className="flex flex-1 justify-end">
+          <div className="flex flex-1 items-center justify-end gap-2 sm:gap-3">
+            <Link
+              href="/library"
+              aria-label="Library"
+              title="Library"
+              aria-current={pathname === "/library" ? "page" : undefined}
+              className={cn(
+                "grid size-10 place-items-center rounded-lg transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#09bcae] focus-visible:outline-none",
+                pathname === "/library"
+                  ? "text-[#09bcae]"
+                  : "text-[#52616B] hover:text-[#09bcae]",
+              )}
+            >
+              <LibraryIcon className="size-6" />
+            </Link>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={

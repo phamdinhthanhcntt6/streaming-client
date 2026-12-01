@@ -58,6 +58,31 @@ export interface RecordPlayResult {
   playCount: number;
 }
 
+export interface PlayHistoryItem {
+  id: string;
+  // JSON has no Date type: the backend Date arrives as an ISO string
+  playedAt: string;
+  progressMs: number;
+  completed: boolean;
+  track: {
+    id: string;
+    title: string;
+    slug: string;
+    durationMs: number;
+    coverUrl: string | null;
+    audioUrl: string;
+    artists: Array<{ id: string; name: string }>;
+  };
+}
+
+export interface PlayHistoryPage {
+  items: PlayHistoryItem[];
+  nextCursor: string | null;
+}
+
+// Shared by the Recent tab, the player (new play) and logout (clear cache)
+export const PLAY_HISTORY_KEY = ["play-history"] as const;
+
 export const musicService = {
   getDashboard: async (period: ChartPeriod, page = 1, limit = 10) => {
     const response = await api.get<MusicDashboardData>("/music/dashboard", {
@@ -82,5 +107,18 @@ export const musicService = {
       { progressMs },
     );
     return response.data;
+  },
+
+  // axios drops undefined params, so page 1 is sent as ?limit=20 (no cursor)
+  getHistory: async (cursor?: string, limit = 20) => {
+    const response = await api.get<PlayHistoryPage>("/music/me/history", {
+      params: { cursor, limit },
+    });
+    return response.data;
+  },
+
+  // 204 No Content: nothing to return
+  clearHistory: async () => {
+    await api.delete("/music/me/history");
   },
 };
