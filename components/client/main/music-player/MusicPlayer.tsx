@@ -23,11 +23,6 @@ import useRecordPlay from "@/hooks/useRecordPlay";
 
 const WAVEFORM_BAR_COUNT = 53;
 
-/**
- * Sinh độ cao các thanh sóng (15%–100%) từ id bài hát. Đây là hình minh họa,
- * không phải sóng âm thật: cùng một bài luôn ra cùng một hình, bài khác ra
- * hình khác. Thay bằng dữ liệu phân tích từ file audio khi có upload nhạc.
- */
 function getWaveformHeights(seedText = "") {
   // Băm id thành số (FNV-1a) rồi dùng làm hạt giống cho bộ sinh số mulberry32.
   let seed = 2166136261;
@@ -76,7 +71,6 @@ const MusicPlayer = () => {
   const {
     state,
     currentTrack,
-    nextTrack,
     isOpen,
     currentTime,
     duration,
@@ -93,7 +87,14 @@ const MusicPlayer = () => {
     togglePlay,
     setDuration,
     setState,
+    prev,
+    next,
+    queueIndex,
   } = useMusicPlayerStore();
+  // Bài kế tiếp tính từ hàng đợi, không lưu riêng trong store nữa
+  const nextTrack = useMusicPlayerStore(
+    (s) => s.queue[s.queueIndex + 1] ?? null,
+  );
 
   useRecordPlay();
 
@@ -137,18 +138,25 @@ const MusicPlayer = () => {
     }
   };
 
+  const seekTo = (time: number) => {
+    setCurrentTime(time);
+    if (youtubeVideoId) youtubeRef.current?.seekTo(time);
+    else if (audioRef.current) audioRef.current.currentTime = time;
+  };
+
+  const handlePrev = () => {
+    if (currentTime > 3 || queueIndex <= 0) return seekTo(0);
+    prev();
+  };
+
   const handleEnded = () => {
     if (repeatMode === "one") {
-      if (youtubeVideoId) {
-        youtubeRef.current?.seekTo(0);
-      } else if (audioRef.current) {
-        audioRef.current.currentTime = 0;
-        audioRef.current.play().catch(console.error);
-      }
-    } else {
-      setState("paused");
-      // Add logic to go to next track here if needed
+      seekTo(0);
+      if (!youtubeVideoId) audioRef.current?.play().catch(console.error);
+      return;
     }
+    if (nextTrack || repeatMode === "all") next();
+    else setState("paused");
   };
 
   // Tính phần trăm tiến trình hiện tại
@@ -385,7 +393,7 @@ const MusicPlayer = () => {
               {/* Nút Previous */}
               <button
                 type="button"
-                onClick={() => setCurrentTime(0)}
+                onClick={handlePrev}
                 className="text-slate-600 transition hover:scale-110 hover:text-slate-900 active:scale-95"
                 title="Bài trước"
               >
@@ -409,7 +417,7 @@ const MusicPlayer = () => {
               {/* Nút Next */}
               <button
                 type="button"
-                onClick={() => setCurrentTime(0)}
+                onClick={next}
                 className="text-slate-600 transition hover:scale-110 hover:text-slate-900 active:scale-95"
                 title="Bài tiếp theo"
               >

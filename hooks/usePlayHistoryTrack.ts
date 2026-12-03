@@ -26,23 +26,14 @@ const usePlayHistoryTrack = (
     // Same track but paused: resume instead of restarting from 0:00
     if (isCurrent) return setPlayerState("playing");
 
-    setCurrentTrack(
-      {
-        id: track.id,
-        title: track.title,
-        artistName: joinArtists(track.artists),
-        coverUrl: track.coverUrl,
-        audioUrl: track.audioUrl,
-        durationMs: track.durationMs,
-      },
-      nextItem
-        ? {
-            id: nextItem.track.id,
-            title: nextItem.track.title,
-            artistName: joinArtists(nextItem.track.artists),
-          }
-        : null,
-    );
+    setCurrentTrack({
+      id: track.id,
+      title: track.title,
+      artistName: joinArtists(track.artists),
+      coverUrl: track.coverUrl,
+      audioUrl: track.audioUrl,
+      durationMs: track.durationMs,
+    });
     setPlayerState("playing");
     setIsOpen(true);
   };

@@ -12,17 +12,10 @@ export interface CurrentTrack {
   isFavorite?: boolean;
 }
 
-export interface NextTrack {
-  id: string;
-  title: string;
-  artistName: string;
-}
-
 interface MusicPlayerStore {
   state: MusicPlayerState;
   currentTrackId: string | null;
   currentTrack: CurrentTrack | null;
-  nextTrack: NextTrack | null;
   isOpen: boolean;
   currentTime: number;
   duration: number;
@@ -30,14 +23,15 @@ interface MusicPlayerStore {
   isMuted: boolean;
   isShuffle: boolean;
   repeatMode: "off" | "all" | "one";
-
+  queue: CurrentTrack[];
+  queueIndex: number;
   setState: (state: MusicPlayerState) => void;
   setCurrentTrackId: (trackId: string | null) => void;
-  setCurrentTrack: (
-    track: CurrentTrack | null,
-    nextTrack?: NextTrack | null,
-  ) => void;
-  setNextTrack: (nextTrack: NextTrack | null) => void;
+  setCurrentTrack: (track: CurrentTrack | null) => void;
+  playQueue: (tracks: CurrentTrack[], startIndex?: number) => void;
+  next: () => void;
+  prev: () => void;
+
   setIsOpen: (isOpen: boolean) => void;
   setCurrentTime: (currentTime: number) => void;
   setDuration: (duration: number) => void;
@@ -49,11 +43,23 @@ interface MusicPlayerStore {
   setTrackFavorite: (trackId: string, isFavorite: boolean) => void;
 }
 
+function trackPatch(queue: CurrentTrack[], index: number) {
+  const track = queue[index] ?? null;
+  return {
+    queue,
+    queueIndex: track ? index : -1,
+    currentTrack: track,
+    currentTrackId: track?.id ?? null,
+    currentTime: 0,
+    duration: track?.durationMs ? Math.floor(track.durationMs / 1000) : 0,
+    state: (track ? "playing" : "stopped") as MusicPlayerState,
+  };
+}
+
 export const useMusicPlayerStore = create<MusicPlayerStore>((set, get) => ({
   state: "stopped",
   currentTrackId: null,
   currentTrack: null,
-  nextTrack: null,
   isOpen: false,
   currentTime: 0,
   duration: 0,
@@ -61,23 +67,36 @@ export const useMusicPlayerStore = create<MusicPlayerStore>((set, get) => ({
   isMuted: false,
   isShuffle: false,
   repeatMode: "off",
+  queue: [],
+  queueIndex: -1,
 
   setState: (state: MusicPlayerState) => set({ state }),
   setCurrentTrackId: (currentTrackId: string | null) => set({ currentTrackId }),
-  setCurrentTrack: (
-    currentTrack: CurrentTrack | null,
-    nextTrack: NextTrack | null = null,
-  ) =>
-    set({
-      currentTrack,
-      currentTrackId: currentTrack?.id ?? null,
-      nextTrack: nextTrack ?? get().nextTrack,
-      currentTime: 0,
-      duration: currentTrack?.durationMs
-        ? Math.floor(currentTrack.durationMs / 1000)
-        : 0,
-    }),
-  setNextTrack: (nextTrack: NextTrack | null) => set({ nextTrack }),
+
+  // Giữ cho code cũ chạy được: phát một bài = hàng đợi chỉ có 1 bài
+  setCurrentTrack: (track) => set(trackPatch(track ? [track] : [], 0)),
+
+  playQueue: (tracks, startIndex = 0) => set(trackPatch(tracks, startIndex)),
+
+  next: () => {
+    const { queue, queueIndex, repeatMode } = get();
+    if (queueIndex < queue.length - 1) {
+      set(trackPatch(queue, queueIndex + 1));
+    } else if (repeatMode === "all" && queue.length > 0) {
+      set(trackPatch(queue, 0)); // hết danh sách thì quay về đầu
+    }
+    // repeat "off" ở bài cuối: không làm gì
+  },
+
+  prev: () => {
+    const { queue, queueIndex, currentTime } = get();
+    // Đã nghe quá 3 giây, hoặc đang ở bài đầu: tua về 0:00 (giống Spotify)
+    if (currentTime > 3 || queueIndex <= 0) {
+      set({ currentTime: 0 });
+      return;
+    }
+    set(trackPatch(queue, queueIndex - 1));
+  },
   setIsOpen: (isOpen: boolean) => set({ isOpen }),
   setCurrentTime: (currentTime: number) => set({ currentTime }),
   setDuration: (duration: number) => set({ duration }),

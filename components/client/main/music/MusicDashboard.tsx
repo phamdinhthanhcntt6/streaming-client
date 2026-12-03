@@ -125,6 +125,16 @@ function ArtistChart({
   );
 }
 
+const toCurrentTrack = ({ track }: RankedTrack) => ({
+  id: track.id,
+  title: track.title,
+  artistName: track.artists.map((a) => a.name).join(" & "),
+  coverUrl: track.coverUrl,
+  audioUrl: track.audioUrl,
+  durationMs: track.durationMs,
+  isFavorite: track.isFavorite,
+});
+
 function TrendingChart({
   entries,
   period,
@@ -140,7 +150,7 @@ function TrendingChart({
     state: playerState,
     currentTrackId,
     setState: setStateMusicPlayer,
-    setCurrentTrack,
+    playQueue,
     setIsOpen,
   } = useMusicPlayerStore();
 
@@ -173,37 +183,14 @@ function TrendingChart({
         {entries.map((entry, idx) => {
           const isCurrent = currentTrackId === entry.track.id;
           const isPlaying = isCurrent && playerState === "playing";
-          const nextEntry = entries[idx + 1] ?? entries[0];
 
           const handlePlayTrack = () => {
-            if (isCurrent && playerState === "playing") {
-              setStateMusicPlayer("paused");
-            } else {
-              setCurrentTrack(
-                {
-                  id: entry.track.id,
-                  title: entry.track.title,
-                  artistName: entry.track.artists
-                    .map((artist) => artist.name)
-                    .join(" & "),
-                  coverUrl: entry.track.coverUrl,
-                  audioUrl: entry.track.audioUrl,
-                  durationMs: entry.track.durationMs,
-                  isFavorite: entry.track.isFavorite,
-                },
-                nextEntry
-                  ? {
-                      id: nextEntry.track.id,
-                      title: nextEntry.track.title,
-                      artistName: nextEntry.track.artists
-                        .map((artist) => artist.name)
-                        .join(" & "),
-                    }
-                  : null,
-              );
-              setStateMusicPlayer("playing");
-              setIsOpen(true);
-            }
+            if (isPlaying) return setStateMusicPlayer("paused");
+            // Đúng bài đó nhưng đang pause thì phát tiếp, không phát lại từ 0:00
+            if (isCurrent) return setStateMusicPlayer("playing");
+
+            playQueue(entries.map(toCurrentTrack), idx);
+            setIsOpen(true);
           };
 
           return (
