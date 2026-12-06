@@ -25,6 +25,7 @@ interface MusicPlayerStore {
   repeatMode: "off" | "all" | "one";
   queue: CurrentTrack[];
   queueIndex: number;
+  originQueue: CurrentTrack[];
   setState: (state: MusicPlayerState) => void;
   setCurrentTrackId: (trackId: string | null) => void;
   setCurrentTrack: (track: CurrentTrack | null) => void;
@@ -41,6 +42,21 @@ interface MusicPlayerStore {
   toggleRepeat: () => void;
   togglePlay: () => void;
   setTrackFavorite: (trackId: string, isFavorite: boolean) => void;
+}
+
+function shuffle<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function shuffleFrom(tracks: CurrentTrack[], index: number) {
+  const first = tracks[index];
+  if (!first) return shuffle(tracks);
+  return [first, ...shuffle(tracks.filter((_, i) => i !== index))];
 }
 
 function trackPatch(queue: CurrentTrack[], index: number) {
@@ -69,14 +85,22 @@ export const useMusicPlayerStore = create<MusicPlayerStore>((set, get) => ({
   repeatMode: "off",
   queue: [],
   queueIndex: -1,
-
+  originQueue: [],
   setState: (state: MusicPlayerState) => set({ state }),
   setCurrentTrackId: (currentTrackId: string | null) => set({ currentTrackId }),
 
-  // Giữ cho code cũ chạy được: phát một bài = hàng đợi chỉ có 1 bài
-  setCurrentTrack: (track) => set(trackPatch(track ? [track] : [], 0)),
+  setCurrentTrack: (track) => get().playQueue(track ? [track] : []),
 
-  playQueue: (tracks, startIndex = 0) => set(trackPatch(tracks, startIndex)),
+  playQueue: (tracks, startIndex = 0) => {
+    if (!get().isShuffle) {
+      set({ ...trackPatch(tracks, startIndex), originQueue: [] });
+      return;
+    }
+    set({
+      ...trackPatch(shuffleFrom(tracks, startIndex), 0),
+      originQueue: tracks,
+    });
+  },
 
   next: () => {
     const { queue, queueIndex, repeatMode } = get();
@@ -102,7 +126,24 @@ export const useMusicPlayerStore = create<MusicPlayerStore>((set, get) => ({
   setDuration: (duration: number) => set({ duration }),
   setVolume: (volume: number) => set({ volume, isMuted: volume === 0 }),
   toggleMute: () => set((s) => ({ isMuted: !s.isMuted })),
-  toggleShuffle: () => set((s) => ({ isShuffle: !s.isShuffle })),
+  toggleShuffle: () => {
+    const { isShuffle, queue, queueIndex, originQueue, currentTrackId } = get();
+    if (!isShuffle) {
+      set({
+        isShuffle: true,
+        originQueue: queue,
+        queue: shuffleFrom(queue, queueIndex),
+        queueIndex: queueIndex >= 0 ? 0 : -1,
+      });
+      return;
+    }
+    set({
+      isShuffle: false,
+      queue: originQueue,
+      queueIndex: originQueue.findIndex((t) => t.id === currentTrackId),
+      originQueue: [],
+    });
+  },
   toggleRepeat: () =>
     set((s) => ({
       repeatMode:
