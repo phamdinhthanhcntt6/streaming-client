@@ -32,7 +32,8 @@ interface MusicPlayerStore {
   playQueue: (tracks: CurrentTrack[], startIndex?: number) => void;
   next: () => void;
   prev: () => void;
-
+  playAt: (index: number) => void;
+  removeFromQueue: (index: number) => void;
   setIsOpen: (isOpen: boolean) => void;
   setCurrentTime: (currentTime: number) => void;
   setDuration: (duration: number) => void;
@@ -72,7 +73,7 @@ function trackPatch(queue: CurrentTrack[], index: number) {
   };
 }
 
-export const useMusicPlayerStore = create<MusicPlayerStore>((set, get) => ({
+export const useMusicPlayerStore = create<MusicPlayerStore>()((set, get) => ({
   state: "stopped",
   currentTrackId: null,
   currentTrack: null,
@@ -120,6 +121,28 @@ export const useMusicPlayerStore = create<MusicPlayerStore>((set, get) => ({
       return;
     }
     set(trackPatch(queue, queueIndex - 1));
+  },
+  playAt: (index) => {
+    const { queue } = get();
+    if (index < 0 || index >= queue.length) return;
+    set(trackPatch(queue, index));
+  },
+  removeFromQueue: (index) => {
+    const { queue, queueIndex, originQueue } = get();
+
+    if (index === queueIndex || !queue[index]) return;
+
+    const removed = queue[index];
+    const originIndex = originQueue.indexOf(removed);
+
+    set({
+      queue: queue.filter((_, i) => i !== index),
+      queueIndex: index < queueIndex ? queueIndex - 1 : queueIndex,
+      originQueue:
+        originIndex === -1
+          ? originQueue
+          : originQueue.filter((_, i) => i !== originIndex),
+    });
   },
   setIsOpen: (isOpen: boolean) => set({ isOpen }),
   setCurrentTime: (currentTime: number) => set({ currentTime }),

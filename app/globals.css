@@ -121,6 +121,18 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* Ẩn mọi thanh cuộn nhưng vẫn cuộn được (chuột, touchpad, vuốt, bàn phím) */
+  * {
+    scrollbar-width: none; /* Firefox, Chrome/Edge 121+ */
+  }
+  *::-webkit-scrollbar {
+    display: none; /* Safari, Chrome cũ */
+  }
+  /* Tailwind 4 đổi cursor mặc định của button về `default` → trả lại pointer */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
   body {
     @apply text-foreground;
     background-color: #ebeef0;

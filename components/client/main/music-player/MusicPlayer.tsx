@@ -1,11 +1,11 @@
 "use client";
 
 import ExpandIcon from "@/components/icons/ExpandIcon";
+import QueueIcon from "@/components/icons/QueueIcon";
 import { getYouTubeVideoId } from "@/lib/youtube";
 import { useMusicPlayerStore } from "@/stores/musicplayer.store";
 import {
   Heart,
-  ListMusic,
   Music,
   Pause,
   Play,
@@ -20,6 +20,7 @@ import {
 import { useState, useEffect, useMemo, useRef } from "react";
 import YouTubeAudio, { type YouTubeAudioHandle } from "./YouTubeAudio";
 import useRecordPlay from "@/hooks/useRecordPlay";
+import QueuePanel from "./QueuePanel";
 
 const WAVEFORM_BAR_COUNT = 53;
 
@@ -98,6 +99,7 @@ const MusicPlayer = () => {
 
   useRecordPlay();
 
+  const [isQueueOpen, setIsQueueOpen] = useState<boolean>(false);
   const [isHoveredWaveform, setIsHoveredWaveform] = useState<number | null>(
     null,
   );
@@ -246,13 +248,21 @@ const MusicPlayer = () => {
             : "pointer-events-none translate-y-4 scale-75 opacity-0"
         }`}
       >
-        <div className="w-[420px] max-w-[calc(100vw-2rem)] rounded-[28px] border border-slate-100 bg-white p-5 shadow-[0_20px_50px_rgba(0,0,0,0.12)] transition-all">
-          {/* Hàng 1: Thumbnail + Title + Artist + Nút Tim / Đóng */}
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3.5">
-              {/* Ảnh bìa bài hát */}
-              <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-slate-100 shadow-sm">
-                {currentTrack?.coverUrl ? (
+        {/* Figma: 480 × 380, radius 12, padding 12 → w-120 / h-95 / rounded-[0.75rem] / p-3 (thang spacing 1 = 4px).
+            rounded-xl của theme shadcn = 14px nên không dùng được.
+            h-95 chỉ khi queue mở: lúc đóng card cao theo nội dung để không thừa khoảng trắng. */}
+        <div
+          className={`flex w-120 max-w-[calc(100vw-2rem)] flex-col rounded-[0.75rem] border border-slate-100 bg-white p-3 shadow-[0_20px_50px_rgba(0,0,0,0.12)] transition-all ${
+            isQueueOpen ? "h-95" : ""
+          }`}
+        >
+          {/* Queue mở (theo Figma): ảnh bìa lớn bên trái + danh sách Next up bên phải, nằm trong card */}
+          {isQueueOpen && (
+            // flex-1: khối này lấy phần chiều cao còn lại của card; ảnh bìa vuông cao bằng khối,
+            // QueuePanel dùng h-full nên tự cuộn trong khung này
+            <div className="mb-3 flex min-h-0 flex-1 gap-3">
+              <div className="aspect-square h-full shrink-0 overflow-hidden rounded-lg bg-slate-100 shadow-sm">
+                {currentTrack.coverUrl ? (
                   <img
                     src={currentTrack.coverUrl}
                     alt={currentTrack.title}
@@ -260,10 +270,35 @@ const MusicPlayer = () => {
                   />
                 ) : (
                   <div className="flex size-full items-center justify-center bg-gradient-to-br from-teal-400 to-sky-500 text-white">
-                    <Music className="size-6" />
+                    <Music className="size-10" />
                   </div>
                 )}
               </div>
+              <div className="min-w-0 flex-1">
+                <QueuePanel />
+              </div>
+            </div>
+          )}
+
+          {/* Hàng 1: Thumbnail + Title + Artist + Nút Tim / Đóng */}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3.5">
+              {/* Ảnh bìa nhỏ: ẩn khi queue mở vì đã có ảnh bìa lớn ở trên */}
+              {!isQueueOpen && (
+                <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-slate-100 shadow-sm">
+                  {currentTrack?.coverUrl ? (
+                    <img
+                      src={currentTrack.coverUrl}
+                      alt={currentTrack.title}
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex size-full items-center justify-center bg-gradient-to-br from-teal-400 to-sky-500 text-white">
+                      <Music className="size-6" />
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Tên bài hát & Nghệ sĩ */}
               <div className="min-w-0">
@@ -447,16 +482,25 @@ const MusicPlayer = () => {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                className="text-slate-600 transition hover:scale-105 hover:text-slate-900"
-                title="Danh sách phát"
+                aria-expanded={isQueueOpen}
+                className={`transition hover:scale-105 ${
+                  isQueueOpen
+                    ? "text-[#0075FF]"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+                title="Queue"
+                onClick={() => setIsQueueOpen((open) => !open)}
               >
-                <ListMusic className="size-5" />
+                <QueueIcon className="size-5" />
               </button>
               <button
                 type="button"
                 className="cursor-pointer text-slate-600 transition hover:scale-105 hover:text-slate-900"
                 title="Toàn màn hình / Mở rộng"
-                onClick={() => setIsOpen(false)}
+                onClick={() => {
+                  setIsOpen(false);
+                  setIsQueueOpen(false);
+                }}
               >
                 <ExpandIcon />
               </button>
@@ -464,7 +508,7 @@ const MusicPlayer = () => {
           </div>
 
           {/* Hàng 4: Đường kẻ ngang & "Next up: <bài> • <nghệ sĩ>" */}
-          {nextTrack && (
+          {nextTrack && !isQueueOpen && (
             <div className="mt-4 flex items-center border-t border-slate-100 pt-3 text-sm">
               <span className="shrink-0 font-bold text-slate-700">
                 Next up:
