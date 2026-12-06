@@ -20,7 +20,9 @@ import {
 import { useState, useEffect, useMemo, useRef } from "react";
 import YouTubeAudio, { type YouTubeAudioHandle } from "./YouTubeAudio";
 import useRecordPlay from "@/hooks/useRecordPlay";
+import { usePlayerShortcuts } from "@/hooks/usePlayerShortcuts";
 import QueuePanel from "./QueuePanel";
+import Image from "next/image";
 
 const WAVEFORM_BAR_COUNT = 53;
 
@@ -128,6 +130,10 @@ const MusicPlayer = () => {
     audioRef.current.muted = isMuted;
   }, [volume, isMuted]);
 
+  useEffect(() => {
+    useMusicPlayerStore.persist.rehydrate();
+  }, []);
+
   const handleTimeUpdate = () => {
     if (audioRef.current) {
       setCurrentTime(audioRef.current.currentTime);
@@ -145,6 +151,9 @@ const MusicPlayer = () => {
     if (youtubeVideoId) youtubeRef.current?.seekTo(time);
     else if (audioRef.current) audioRef.current.currentTime = time;
   };
+
+  // Space phát/dừng, ←/→ tua 5s (phải gọi trước `return null` bên dưới)
+  usePlayerShortcuts(seekTo);
 
   const handlePrev = () => {
     if (currentTime > 3 || queueIndex <= 0) return seekTo(0);
@@ -261,12 +270,15 @@ const MusicPlayer = () => {
             // flex-1: khối này lấy phần chiều cao còn lại của card; ảnh bìa vuông cao bằng khối,
             // QueuePanel dùng h-full nên tự cuộn trong khung này
             <div className="mb-3 flex min-h-0 flex-1 gap-3">
-              <div className="aspect-square h-full shrink-0 overflow-hidden rounded-lg bg-slate-100 shadow-sm">
+              <div className="relative aspect-square h-full shrink-0 overflow-hidden rounded-lg bg-slate-100 shadow-sm">
                 {currentTrack.coverUrl ? (
-                  <img
+                  // Khung co giãn theo chiều cao card nên dùng fill; sizes ~ kích thước hiển thị thật
+                  <Image
                     src={currentTrack.coverUrl}
                     alt={currentTrack.title}
-                    className="size-full object-cover"
+                    className="object-cover"
+                    fill
+                    sizes="192px"
                   />
                 ) : (
                   <div className="flex size-full items-center justify-center bg-gradient-to-br from-teal-400 to-sky-500 text-white">
@@ -287,10 +299,12 @@ const MusicPlayer = () => {
               {!isQueueOpen && (
                 <div className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-slate-100 shadow-sm">
                   {currentTrack?.coverUrl ? (
-                    <img
+                    <Image
                       src={currentTrack.coverUrl}
                       alt={currentTrack.title}
                       className="size-full object-cover"
+                      width={56}
+                      height={56}
                     />
                   ) : (
                     <div className="flex size-full items-center justify-center bg-gradient-to-br from-teal-400 to-sky-500 text-white">

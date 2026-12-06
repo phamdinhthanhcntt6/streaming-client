@@ -10,6 +10,12 @@ const nextConfig: NextConfig = {
         pathname: "/dwewux8od/image/upload/**",
         search: "",
       },
+      // Ảnh bìa bài hát lấy từ thumbnail YouTube
+      {
+        protocol: "https",
+        hostname: "i.ytimg.com",
+        pathname: "/vi/**",
+      },
     ],
   },
 };
