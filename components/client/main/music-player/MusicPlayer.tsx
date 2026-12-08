@@ -23,6 +23,8 @@ import useRecordPlay from "@/hooks/useRecordPlay";
 import { usePlayerShortcuts } from "@/hooks/usePlayerShortcuts";
 import QueuePanel from "./QueuePanel";
 import Image from "next/image";
+import { toast } from "sonner";
+import { useMediaSession } from "@/hooks/useMediaSession";
 
 const WAVEFORM_BAR_COUNT = 53;
 
@@ -70,6 +72,13 @@ function formatTime(seconds: number) {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
+function playbackErrorReason(code?: number) {
+  if (code === 101 || code === 150)
+    return "the owner doesn't allow it to be played here";
+  if (code === 100) return "the video was removed or is private";
+  return "the audio couldn't be loaded";
+}
+
 const MusicPlayer = () => {
   const {
     state,
@@ -108,7 +117,11 @@ const MusicPlayer = () => {
   const isPlaying = state === "playing";
 
   const audioRef = useRef<HTMLAudioElement>(null);
+  const errorStreakRef = useRef(0);
   const youtubeRef = useRef<YouTubeAudioHandle>(null);
+  // Audio im lặng chạy song song với bài YouTube, để trình duyệt dùng MediaSession của trang này
+  // (thay vì của iframe YouTube) → phím ⏮ ⏭ gọi được handler của app
+  const silentAudioRef = useRef<HTMLAudioElement>(null);
   const youtubeVideoId = getYouTubeVideoId(currentTrack?.audioUrl);
   const waveformHeights = useMemo(
     () => getWaveformHeights(currentTrack?.id),
@@ -123,6 +136,14 @@ const MusicPlayer = () => {
       audioRef.current.pause();
     }
   }, [isPlaying, currentTrack?.audioUrl]);
+
+  // Audio im lặng phát / dừng theo store (chỉ tồn tại khi đang phát bài YouTube)
+  useEffect(() => {
+    const el = silentAudioRef.current;
+    if (!el) return;
+    if (isPlaying) el.play().catch(() => {});
+    else el.pause();
+  }, [isPlaying, youtubeVideoId]);
 
   useEffect(() => {
     if (!audioRef.current) return;
@@ -160,6 +181,8 @@ const MusicPlayer = () => {
     prev();
   };
 
+  useMediaSession({ seekTo, onPrev: handlePrev });
+
   const handleEnded = () => {
     if (repeatMode === "one") {
       seekTo(0);
@@ -168,6 +191,29 @@ const MusicPlayer = () => {
     }
     if (nextTrack || repeatMode === "all") next();
     else setState("paused");
+  };
+
+  const handlePlaybackError = (code?: number) => {
+    const { queue, queueIndex, repeatMode } = useMusicPlayerStore.getState();
+    errorStreakRef.current += 1;
+    const hasNext = queueIndex < queue.length - 1 || repeatMode === "all";
+    const allFailed = errorStreakRef.current >= queue.length;
+
+    if (!hasNext || allFailed) {
+      setState("paused");
+      toast.error(
+        allFailed && queue.length > 1
+          ? "None of the songs in the queue can be played."
+          : `Can't play "${currentTrack?.title}": ${playbackErrorReason(code)}.`,
+        { id: "playback-error" },
+      );
+      return;
+    }
+    toast.error(
+      `Can't play "${currentTrack?.title}": ${playbackErrorReason(code)}. Skipping…`,
+      { id: "playback-error" },
+    );
+    next();
   };
 
   // Tính phần trăm tiến trình hiện tại
@@ -193,20 +239,30 @@ const MusicPlayer = () => {
   return (
     <>
       {youtubeVideoId ? (
-        <YouTubeAudio
-          ref={youtubeRef}
-          videoId={youtubeVideoId}
-          isPlaying={isPlaying}
-          volume={volume}
-          isMuted={isMuted}
-          onTimeUpdate={setCurrentTime}
-          onDuration={setDuration}
-          onEnded={handleEnded}
-          onError={() => setState("paused")}
-          onPlayingChange={(playing) =>
-            setState(playing ? "playing" : "paused")
-          }
-        />
+        <>
+          <YouTubeAudio
+            ref={youtubeRef}
+            videoId={youtubeVideoId}
+            isPlaying={isPlaying}
+            volume={volume}
+            isMuted={isMuted}
+            onTimeUpdate={setCurrentTime}
+            onDuration={setDuration}
+            onEnded={handleEnded}
+            onError={handlePlaybackError}
+            onPlayingChange={(playing) => {
+              if (playing) errorStreakRef.current = 0;
+              setState(playing ? "playing" : "paused");
+            }}
+          />
+          {/* Không gắn onPlay/onPause/onError: chỉ đi theo store, không ghi vào store */}
+          <audio
+            ref={silentAudioRef}
+            src="/media/silence.wav"
+            loop
+            preload="auto"
+          />
+        </>
       ) : (
         <audio
           ref={audioRef}
@@ -215,7 +271,9 @@ const MusicPlayer = () => {
           onLoadedMetadata={handleLoadedMetadata}
           onEnded={handleEnded}
           onPlay={() => setState("playing")}
+          onPlaying={() => (errorStreakRef.current = 0)}
           onPause={() => setState("paused")}
+          onError={() => handlePlaybackError()}
         />
       )}
       {/* Small Player (Minimized state) */}

@@ -16,7 +16,7 @@ interface YouTubeAudioProps {
   onTimeUpdate: (seconds: number) => void;
   onDuration: (seconds: number) => void;
   onEnded: () => void;
-  onError: () => void;
+  onError: (code: number) => void;
   /** YouTube tự phát / tự dừng (bị chặn autoplay, phím media...) để store khớp. */
   onPlayingChange: (isPlaying: boolean) => void;
 }
@@ -55,6 +55,7 @@ const YouTubeAudio = ({
     onError,
     onPlayingChange,
   });
+
   useEffect(() => {
     latest.current = {
       isPlaying,
@@ -128,7 +129,7 @@ const YouTubeAudio = ({
           onError: ({ data }) => {
             // 101/150: chủ video không cho phép nhúng.
             console.error(`YouTube player error ${data}`);
-            latest.current.onError();
+            latest.current.onError(data);
           },
         },
       });
